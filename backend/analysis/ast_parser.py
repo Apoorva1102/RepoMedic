@@ -51,6 +51,7 @@ def parse_python_file(file_path: str | Path) -> dict:
         elif isinstance(node,ast.ImportFrom):
             imports.append({
                 "module":node.module,
+                "level": node.level,
                 "imported_names":[
                     {
                         "name": alias.name,
