@@ -119,63 +119,100 @@ def analyze_call_graph(repo_path: str | Path):
                 "callee_expression": call['callee'],
                 "line": call['line']
             })
+    
     definitions_by_module = {}
 
     for function in function_definitions:
-        definitions_by_module.setdefault(function['module'] , set()).add(function['name'])
+        definitions_by_module.setdefault(
+            function["module"], set()
+        ).add(function["name"])
 
     resolved_calls = []
     unresolved_calls = []
 
     for edge in call_edges:
-        module = edge['module']
-        caller = edge['caller']
-        callee = edge['callee_expression']
-        class_name = None 
+
+        module = edge["module"]
+        caller = edge["caller"]
+        callee = edge["callee_expression"]
+
+        class_name = None
         resolved_callee = None
+
         caller_parts = caller.split(".")
 
-        if len(caller_parts)>=3:
+        if len(caller_parts) >= 3:
             possible_class = caller_parts[-2]
-            class_methods = definitions_by_module.get(module,set())
+
+            class_methods = definitions_by_module.get(
+                module, set()
+            )
+
             if f"{possible_class}.{caller_parts[-1]}" in class_methods:
                 class_name = possible_class
-        
-        if callee in definitions_by_module.get(module,set()):
-            resolved_calls = f"{module}.{callee}"
-        elif callee.startswith(("self.","cls.")) and class_name:
-            method_name = callee.split(".",1)[1]
+
+        # Case 1: Direct function call within the same module.
+        if callee in definitions_by_module.get(module, set()):
+            resolved_callee = f"{module}.{callee}"
+
+        # Case 2: self.method() or cls.method()
+        elif callee.startswith(("self.", "cls.")) and class_name:
+
+            method_name = callee.split(".", 1)[1]
             candidate = f"{class_name}.{method_name}"
+
             if candidate in definitions_by_module.get(module, set()):
                 resolved_callee = f"{module}.{candidate}"
-        elif  "." in callee:
+
+        # Case 3: Class.method()
+        elif "." in callee:
+
             parts = callee.split(".")
+
             if len(parts) == 2:
                 candidate = f"{parts[0]}.{parts[1]}"
+
                 if candidate in definitions_by_module.get(module, set()):
                     resolved_callee = f"{module}.{candidate}"
+
+        # Classify every call exactly once.
         if resolved_callee:
-            resolved_calls.append({**edge , "resolved_callee": resolved_callee , "resolution_status": "resolved"})
-        else: 
-            unresolved_calls.append({**edge, "resolution_status": "unresolved"})
 
-        graph = {}
+            resolved_calls.append({
+                **edge,
+                "resolved_callee": resolved_callee,
+                "resolution_status": "resolved"
+            })
 
-        for function in function_definitions:
-            graph[function["qualified_name"]] = []
-        for call in resolved_calls:
-            graph.setdefault(call['caller'], []).append(call['resolved_callee'])
+        else:
 
-        return {
-            "repository_path": str(repo_path),
-            "total_functions": len(function_definitions),
-            "total_calls": len(call_edges),
-            "resolved_calls": len(resolved_calls),
-            "unresolved_calls": len(unresolved_calls),
-            "parse_failures": parse_failures,
-            "functions": function_definitions,
-            "call_edges": call_edges,
-            "resolved_call_edges": resolved_calls,
-            "unresolved_call_edges": unresolved_calls,
-            "call_graph": graph
-        }
+            unresolved_calls.append({
+                **edge,
+                "resolution_status": "unresolved"
+            })
+
+    # IMPORTANT: Graph construction happens AFTER processing all calls.
+
+    graph = {}
+
+    for function in function_definitions:
+        graph[function["qualified_name"]] = []
+
+    for call in resolved_calls:
+        graph.setdefault(
+            call["caller"], []
+        ).append(call["resolved_callee"])
+
+    return {
+        "repository_path": str(repo_path),
+        "total_functions": len(function_definitions),
+        "total_calls": len(call_edges),
+        "resolved_calls": len(resolved_calls),
+        "unresolved_calls": len(unresolved_calls),
+        "parse_failures": parse_failures,
+        "functions": function_definitions,
+        "call_edges": call_edges,
+        "resolved_call_edges": resolved_calls,
+        "unresolved_call_edges": unresolved_calls,
+        "call_graph": graph
+    }
