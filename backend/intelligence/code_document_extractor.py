@@ -3,6 +3,33 @@ from pathlib import Path
 from backend.ingestion.repository_scanner import scan_python_files
 from backend.analysis.dependency_analyzer import get_module_name
 
+class FunctionContentVisitor(ast.NodeVisitor):
+    def __init__(self):
+        self.identifiers = set()
+        self.function_calls = set()
+
+    def visit_FunctionDef(self, node):
+        return 
+    def visit_AsyncFunctionDef(self, node):
+        return 
+    def visit_ClassDef(self, node):
+        return 
+
+    def visit_Name(self,node):
+        self.identifiers.add(node.id)
+    def visit_Attribute(self,node):
+        self.identifiers.add(node.attr)
+        self.generic_visit(node)
+
+    def visit_Call(self, node):
+        if isinstance(node.func, ast.Name):
+            self.function_calls.add(node.func.id)
+        elif isinstance(node.func, ast.Name):
+            self.function_calls.add(node.func.attr)
+        self.generic_visit(node)
+
+
+
 class FunctionDocumentVisitor(ast.NodeVisitor):
     def __init__(self, module_name, relative_path, source_lines):
         self.module_name = module_name
@@ -53,19 +80,14 @@ class FunctionDocumentVisitor(ast.NodeVisitor):
         if node.args.kwarg:
             parameters.append(node.args.kwarg.arg)
 
-        identifiers = set()
-        function_calls = set()
+        content_visitor = FunctionContentVisitor()
 
-        for child in ast.walk(node):
-            if isinstance(child, ast.Name):
-                identifiers.add(child.id)
-            elif isinstance(child, ast.Attribute):
-                identifiers.add(child.attr)
-            elif isinstance(child, ast.Call):
-                if isinstance(child.func, ast.Name):
-                    function_calls.add(child.func.id)
-                elif isinstance(child.func, ast.Attribute):
-                    function_calls.add(child.func.attr)
+        for statement in node.body:
+            content_visitor.visit(statement)
+
+        identifiers = content_visitor.identifiers
+        function_calls = content_visitor.function_calls
+        
         docstring = ast.get_docstring(node) or ""
         searchable_text = " ".join([
             function_name,
