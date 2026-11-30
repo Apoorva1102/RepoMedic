@@ -6,7 +6,10 @@ STOPWORDS = {
     "before", "it", "this", "that", "my", "our",
     "i", "we", "user", "application", "app",
     "tries", "sometimes", "also", "throws",
-    "issue", "occurs", "line", "incorrect"
+    "issue", "occurs", "line", "incorrect",
+    "function", "functions", "call", "calls",
+    "including", "from", "their", "incorrectly",
+    "nested", "child"
 }
 
 SYMPTOM_CATEGORIES = {
