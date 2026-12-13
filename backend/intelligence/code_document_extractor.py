@@ -24,7 +24,7 @@ class FunctionContentVisitor(ast.NodeVisitor):
     def visit_Call(self, node):
         if isinstance(node.func, ast.Name):
             self.function_calls.add(node.func.id)
-        elif isinstance(node.func, ast.Name):
+        elif isinstance(node.func, ast.Attribute):
             self.function_calls.add(node.func.attr)
         self.generic_visit(node)
 
